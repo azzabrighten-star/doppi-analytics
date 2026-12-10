@@ -1,0 +1,48 @@
+name: Sync Do'ppi YouTube Analytics
+
+on:
+  schedule:
+    - cron: "0 */2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install --quiet google-api-python-client google-auth-oauthlib google-auth-httplib2 cryptography
+
+      - name: Restore OAuth secrets
+        env:
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_TOKEN: ${{ secrets.YT_TOKEN }}
+        run: |
+          mkdir -p secrets data
+          printf '%s' "$YT_CLIENT_SECRET" > secrets/client_secret.json
+          printf '%s' "$YT_TOKEN" > secrets/token.json
+
+      - name: Pull latest YouTube analytics & encrypt
+        env:
+          DASHBOARD_PIN: ${{ secrets.DASHBOARD_PIN }}
+        run: |
+          python sync.py
+          python publish_web.py docs
+
+      - name: Commit updated encrypted dashboard
+        run: |
+          git config user.name "Doppi Analytics Bot"
+          git config user.email "bot@doppi-analytics.local"
+          git add docs/data.enc docs/index.html docs/manifest.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: auto-sync encrypted analytics"
+            git push
+          fi

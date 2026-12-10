@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0b0e14" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Do'ppi — YouTube Analytics v3</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --card: #131822;
+      --card-2: #19202e;
+      --border: #242d3f;
+      --text: #eef2f8;
+      --muted: #8b97ae;
+      --accent: #f97316;
+      --blue: #38bdf8;
+      --green: #22c55e;
+      --purple: #a78bfa;
+      --red: #f87171;
+      --amber: #fbbf24;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 16px;
+      padding-bottom: 86px;
+      max-width: 1360px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 12px; margin-bottom: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-avatar {
+      width: 44px; height: 44px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), #fb923c);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 18px; overflow: hidden; flex-shrink: 0;
+    }
+    .brand-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .brand h1 { font-size: 1.2rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .pro-pill {
+      font-size: 0.64rem; font-weight: 800; letter-spacing: 0.06em;
+      background: rgba(249,115,22,0.18); color: #fb923c;
+      border: 1px solid rgba(249,115,22,0.35);
+      padding: 2px 6px; border-radius: 6px; text-transform: uppercase;
+    }
+    .brand .sub { font-size: 0.78rem; color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    button {
+      background: var(--card-2); color: var(--text);
+      border: 1px solid var(--border); padding: 8px 13px; border-radius: 10px;
+      font-size: 0.84rem; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+    button:hover { background: #212a3d; border-color: #36435e; }
+    button:active { transform: scale(0.98); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.primary:hover { background: #ea580c; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    /* Desktop Tabs */
+    .nav-tabs {
+      display: flex; gap: 5px; margin-bottom: 18px;
+      background: var(--card); border: 1px solid var(--border);
+      padding: 5px; border-radius: 12px; width: fit-content; max-width: 100%;
+      overflow-x: auto;
+    }
+    .nav-tab {
+      background: transparent; border: none; color: var(--muted);
+      padding: 8px 15px; border-radius: 9px; font-size: 0.85rem; font-weight: 600;
+      cursor: pointer; white-space: nowrap;
+    }
+    .nav-tab:hover { color: var(--text); background: rgba(255,255,255,0.03); }
+    .nav-tab.active { background: var(--card-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
+    .tab-count {
+      font-size: 0.68rem; background: rgba(249,115,22,0.2); color: #fdba74;
+      padding: 1px 6px; border-radius: 99px; margin-left: 5px;
+    }
+
+    /* Mobile Bottom Nav */
+    .mobile-nav {
+      display: none; position: fixed; bottom: 0; left: 0; right: 0;
+      background: rgba(13, 17, 25, 0.96); backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      padding: 6px 2px calc(6px + env(safe-area-inset-bottom));
+      z-index: 60; justify-content: space-around;
+    }
+    .mobile-nav button {
+      background: transparent; border: none; color: var(--muted);
+      flex-direction: column; gap: 2px; padding: 5px 4px;
+      font-size: 0.63rem; font-weight: 600; border-radius: 8px;
+    }
+    .mobile-nav button .ico { font-size: 1.1rem; line-height: 1; }
+    .mobile-nav button.active { color: var(--accent); }
+
+    @media (max-width: 760px) {
+      .nav-tabs { display: none; }
+      .mobile-nav { display: flex; }
+      body { padding: 12px; padding-bottom: 84px; }
+    }
+
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    /* KPIs & Insights */
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px; margin-bottom: 16px;
+    }
+    .kpi {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px 16px;
+    }
+    .kpi .label { font-size: 0.73rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 5px; }
+    .kpi .value { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+    .kpi .delta { font-size: 0.78rem; margin-top: 4px; color: var(--green); }
+    .kpi .delta.muted { color: var(--muted); }
+
+    .insights-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+      gap: 12px; margin-bottom: 16px;
+    }
+    .insight {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px 15px;
+      cursor: pointer; transition: border-color 0.15s, transform 0.12s;
+      border-left: 3px solid var(--blue);
+    }
+    .insight:hover { border-color: #3a4966; transform: translateY(-1px); }
+    .insight.winner { border-left-color: var(--accent); }
+    .insight.hook { border-left-color: var(--green); }
+    .insight.subs { border-left-color: var(--purple); }
+    .insight.warn { border-left-color: var(--red); }
+    .insight .itag { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 4px; }
+    .insight .imetric { font-size: 1.15rem; font-weight: 700; margin-bottom: 3px; }
+    .insight .ititle { font-size: 0.82rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .insight .idetail { font-size: 0.76rem; color: var(--muted); margin-top: 4px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px; margin-bottom: 16px; }
+    .grid-equal { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+    @media (max-width: 900px) { .grid-2, .grid-equal { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px; margin-bottom: 16px;
+    }
+    .grid-2 .card, .grid-equal .card { margin-bottom: 0; }
+    .card-head {
+      display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 10px; margin-bottom: 14px;
+    }
+    .card-title { font-size: 0.98rem; font-weight: 700; }
+
+    .pills {
+      display: inline-flex; background: var(--bg);
+      border: 1px solid var(--border); border-radius: 9px; padding: 3px; gap: 2px;
+    }
+    .pill {
+      background: transparent; border: none; color: var(--muted);
+      padding: 5px 10px; border-radius: 7px; font-size: 0.77rem; font-weight: 600; cursor: pointer;
+    }
+    .pill.active { background: var(--card-2); color: var(--text); }
+
+    .chart-wrap { position: relative; height: 250px; width: 100%; }
+    .chart-wrap.sm { height: 205px; }
+
+    /* Milestones */
+    .milestones { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 12px; }
+    .ms-item { background: var(--card-2); border-radius: 10px; padding: 12px; }
+    .ms-top { display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 7px; }
+    .ms-bar { height: 7px; background: var(--bg); border-radius: 99px; overflow: hidden; }
+    .ms-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--green)); border-radius: 99px; }
+
+    /* Table & Thumbnail Wall */
+    .table-tools {
+      display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 10px; margin-bottom: 14px;
+    }
+    select, input[type="search"], input[type="text"] {
+      background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 9px;
+      padding: 7px 11px; font-size: 0.83rem; max-width: 100%;
+    }
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; border-collapse: collapse; min-width: 840px; font-size: 0.85rem; }
+    th, td { padding: 10px 9px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th {
+      color: var(--muted); font-weight: 600; font-size: 0.74rem;
+      text-transform: uppercase; letter-spacing: 0.04em; cursor: pointer; user-select: none;
+    }
+    th:hover { color: var(--text); }
+    th.num, td.num { text-align: right; }
+    tbody tr { cursor: pointer; }
+    tbody tr:hover td { background: rgba(56,189,248,0.05); }
+    .vid-cell { display: flex; align-items: center; gap: 10px; max-width: 330px; white-space: normal; }
+    .vid-thumb { width: 68px; height: 38px; border-radius: 6px; background: var(--card-2); object-fit: cover; flex-shrink: 0; }
+    .vid-title { font-weight: 600; color: var(--text); font-size: 0.84rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+    /* Thumbnail Wall Grid */
+    .thumb-wall {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(275px, 1fr)); gap: 14px;
+    }
+    .tw-card {
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 12px; overflow: hidden; cursor: pointer;
+      transition: transform 0.14s, border-color 0.14s;
+    }
+    .tw-card:hover { transform: translateY(-2px); border-color: #3d4d6b; }
+    .tw-img-wrap { position: relative; aspect-ratio: 16 / 9; background: #0d111a; overflow: hidden; }
+    .tw-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .tw-mult {
+      position: absolute; top: 8px; left: 8px;
+      font-size: 0.72rem; font-weight: 800; padding: 3px 8px; border-radius: 7px;
+      background: rgba(11, 14, 20, 0.86); backdrop-filter: blur(4px);
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .tw-mult.fire { background: rgba(249,115,22,0.92); color: #fff; border-color: transparent; }
+    .tw-mult.good { background: rgba(34,197,94,0.88); color: #052e16; border-color: transparent; }
+    .tw-dur {
+      position: absolute; bottom: 8px; right: 8px;
+      font-size: 0.7rem; font-weight: 700; padding: 2px 6px; border-radius: 5px;
+      background: rgba(0,0,0,0.82); color: #fff;
+    }
+    .tw-body { padding: 11px 12px; }
+    .tw-title { font-size: 0.86rem; font-weight: 700; margin-bottom: 8px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.5em; }
+    .tw-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; font-size: 0.75rem; border-top: 1px solid var(--border); padding-top: 8px; }
+    .tw-stats span { color: var(--muted); display: block; font-size: 0.67rem; }
+
+    .badge { display: inline-block; font-size: 0.66rem; font-weight: 700; padding: 2px 6px; border-radius: 5px; vertical-align: middle; }
+    .badge.short { background: rgba(248,113,113,0.18); color: #fca5a5; }
+    .badge.long { background: rgba(56,189,248,0.16); color: #7dd3fc; }
+    .badge.idea { background: rgba(249,115,22,0.2); color: #fdba74; border: 1px solid rgba(249,115,22,0.35); }
+    .badge.outlier { background: rgba(249,115,22,0.22); color: #fb923c; }
+    .good { color: var(--green); font-weight: 600; }
+    .mid { color: var(--amber); font-weight: 600; }
+    .low { color: var(--red); font-weight: 600; }
+
+    /* Comments / Idea Cards */
+    .comments-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+    .cm-card {
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 13px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .cm-card.is-idea { border-left: 3px solid var(--accent); }
+    .cm-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.78rem; }
+    .cm-author { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+    .cm-author img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+    .cm-text { font-size: 0.88rem; color: var(--text); white-space: pre-wrap; word-break: break-word; }
+    .cm-foot { display: flex; justify-content: space-between; align-items: center; font-size: 0.74rem; color: var(--muted); margin-top: auto; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.05); }
+
+    /* Competitors */
+    .comp-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+    .comp-bar input { flex: 1; min-width: 220px; }
+    .comp-ch { background: var(--card-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+    .comp-ch-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+
+    /* Retention controls */
+    .ret-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .ret-controls select { flex: 1; min-width: 180px; }
+    .ret-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-top: 14px; }
+    .ret-mini { background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; font-size: 0.82rem; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(4, 7, 12, 0.78);
+      backdrop-filter: blur(6px); display: none; align-items: center;
+      justify-content: center; padding: 16px; z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 18px; width: 100%; max-width: 960px;
+      max-height: 90vh; overflow-y: auto; padding: 20px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+    }
+    .modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
+    .modal-vid-info { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+    .modal-thumb { width: 128px; height: 72px; border-radius: 10px; object-fit: cover; background: var(--card-2); }
+    .drop-alert {
+      background: rgba(248,113,113,0.12); border: 1px solid rgba(248,113,113,0.35);
+      border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; font-size: 0.84rem; color: #fecaca;
+    }
+
+    .toast {
+      position: fixed; bottom: 76px; right: 16px;
+      background: var(--card-2); border: 1px solid var(--border);
+      color: var(--text); padding: 11px 15px; border-radius: 12px;
+      font-size: 0.84rem; box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+      opacity: 0; transform: translateY(10px); pointer-events: none;
+      transition: all 0.2s; z-index: 120; max-width: 340px;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* Cloud PIN Lock Overlay */
+    .lock-screen {
+      position: fixed; inset: 0; background: var(--bg);
+      display: none; align-items: center; justify-content: center;
+      padding: 20px; z-index: 200;
+    }
+    .lock-screen.show { display: flex; }
+    .lock-box {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 18px; padding: 28px 24px; width: 100%; max-width: 360px;
+      text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,0.6);
+    }
+    .lock-box h2 { font-size: 1.2rem; margin-bottom: 6px; }
+    .lock-box p { font-size: 0.84rem; color: var(--muted); margin-bottom: 18px; }
+    .lock-box input {
+      width: 100%; padding: 11px 14px; font-size: 1rem; text-align: center;
+      letter-spacing: 0.08em; margin-bottom: 12px;
+    }
+    .lock-err { color: var(--red); font-size: 0.8rem; min-height: 18px; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <div class="lock-screen" id="lockScreen">
+    <div class="lock-box">
+      <div style="font-size:2rem;margin-bottom:8px;">🔒</div>
+      <h2>Do'ppi Analytics</h2>
+      <p>Enter your passcode to unlock your private YouTube stats.</p>
+      <input type="password" id="pinInput" placeholder="Passcode" onkeydown="if(event.key==='Enter') unlockWithPin()" />
+      <div class="lock-err" id="lockErr"></div>
+      <button class="primary" style="width:100%;justify-content:center;padding:11px;" onclick="unlockWithPin()">Unlock Dashboard</button>
+    </div>
+  </div>
+  <header>
+    <div class="brand">
+      <div class="brand-avatar" id="chAvatar">D</div>
+      <div>
+        <h1><span id="chTitle">Do'ppi Analytics</span> <span class="pro-pill">v3 Ultimate</span></h1>
+        <div class="sub" id="syncMeta">Loading...</div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="primary" id="btnSync" onclick="syncNow()">↻ Sync</button>
+      <button id="btnCsv" onclick="document.getElementById('csvInput').click()">↑ Studio CSV</button>
+      <button id="btnLock" style="display:none;" onclick="lockDashboard()">🔒</button>
+      <input type="file" id="csvInput" accept=".csv,text/csv" style="display:none" onchange="uploadCsv(event)" />
+    </div>
+  </header>
+
+  <nav class="nav-tabs">
+    <button class="nav-tab active" data-tab="overview" onclick="switchTab('overview')">Overview</button>
+    <button class="nav-tab" data-tab="videos" onclick="switchTab('videos')">Videos & Wall</button>
+    <button class="nav-tab" data-tab="retention" onclick="switchTab('retention')">Retention & Race</button>
+    <button class="nav-tab" data-tab="ideas" onclick="switchTab('ideas')">Ideas <span class="tab-count" id="ideaCountBadge">0</span></button>
+    <button class="nav-tab" data-tab="audience" onclick="switchTab('audience')">Audience</button>
+    <button class="nav-tab" data-tab="competitors" onclick="switchTab('competitors')">Competitors</button>
+  </nav>
+
+  <!-- TAB 1: OVERVIEW -->
+  <main id="tab-overview" class="tab-pane active">
+    <section class="kpi-grid" id="kpiGrid"></section>
+    <section class="insights-grid" id="insightsGrid"></section>
+
+    <section class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Channel Trend</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <div class="pills" id="metricPills">
+              <button class="pill active" onclick="setTrendMetric('views', this)">Views</button>
+              <button class="pill" onclick="setTrendMetric('watchHours', this)">Watch Hrs</button>
+              <button class="pill" onclick="setTrendMetric('netSubscribers', this)">Net Subs</button>
+            </div>
+            <div class="pills" id="rangePills">
+              <button class="pill" onclick="setTrendDays(7, this)">7d</button>
+              <button class="pill active" onclick="setTrendDays(28, this)">28d</button>
+              <button class="pill" onclick="setTrendDays(90, this)">90d</button>
+            </div>
+          </div>
+        </div>
+        <div class="chart-wrap"><canvas id="trendChart"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><div class="card-title">Traffic Sources (28d)</div></div>
+        <div class="chart-wrap"><canvas id="trafficChart"></canvas></div>
+      </div>
+    </section>
+
+    <section class="grid-equal">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">⚡ Live Velocity Tracker</div>
+          <div style="font-size:0.76rem;color:var(--muted);" id="velMeta">Auto-sync every 30m</div>
+        </div>
+        <div id="velSummary" style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px;font-size:0.84rem;"></div>
+        <div class="chart-wrap sm"><canvas id="velocityChart"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Monetization & Growth Milestones</div>
+          <div style="font-size:0.76rem;color:var(--muted);">YPP & next targets</div>
+        </div>
+        <div class="milestones" id="milestonesGrid"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- TAB 2: VIDEOS & THUMBNAIL WALL -->
+  <main id="tab-videos" class="tab-pane">
+    <section class="card">
+      <div class="table-tools">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div class="pills" id="viewModePills">
+            <button class="pill active" onclick="setVideoView('wall', this)">🖼️ Thumbnail Wall</button>
+            <button class="pill" onclick="setVideoView('table', this)">📋 Data Table</button>
+          </div>
+          <div class="pills" id="typePills">
+            <button class="pill active" onclick="setVideoFilter('all', this)">All</button>
+            <button class="pill" onclick="setVideoFilter('long', this)">Long-form</button>
+            <button class="pill" onclick="setVideoFilter('short', this)">Shorts</button>
+          </div>
+        </div>
+        <input type="search" id="searchBox" placeholder="Search title..." oninput="renderVideos()" />
+      </div>
+
+      <div id="thumbWallContainer" class="thumb-wall"></div>
+
+      <div id="videoTableContainer" class="table-wrap" style="display:none;">
+        <table>
+          <thead>
+            <tr>
+              <th onclick="sortBy('publishedAt')">Video</th>
+              <th class="num" onclick="sortBy('views')">Views</th>
+              <th class="num" onclick="sortBy('multiplier')">vs Avg</th>
+              <th class="num" onclick="sortBy('hook30Pct')">30s Hook</th>
+              <th class="num" onclick="sortBy('averageViewPercentage')">AVP %</th>
+              <th class="num" onclick="sortBy('averageViewDuration')">AVD</th>
+              <th class="num" onclick="sortBy('subscribersGained')">+Subs</th>
+              <th class="num" onclick="sortBy('subsPer1k')">Subs/1k</th>
+              <th class="num" onclick="sortBy('ctr')">CTR %</th>
+            </tr>
+          </thead>
+          <tbody id="videoTbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- TAB 3: RETENTION & LAUNCH RACE -->
+  <main id="tab-retention" class="tab-pane">
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title">🏁 Episode Launch Race (Day 0 → Day 14 Cumulative Views)</div>
+        <div style="font-size:0.78rem;color:var(--muted);">Compare how fast episodes grow from publish day</div>
+      </div>
+      <div class="chart-wrap" style="height:270px;"><canvas id="raceChart"></canvas></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title">📈 Audience Retention Comparator</div>
+        <div style="font-size:0.78rem;color:var(--muted);">Overlay up to 3 videos from 0% to 100%</div>
+      </div>
+      <div class="ret-controls">
+        <select id="retSel0" onchange="renderRetention()"></select>
+        <select id="retSel1" onchange="renderRetention()"></select>
+        <select id="retSel2" onchange="renderRetention()"></select>
+      </div>
+      <div class="chart-wrap" style="height:270px;"><canvas id="retentionChart"></canvas></div>
+      <div class="ret-cards" id="retCompareCards"></div>
+    </section>
+  </main>
+
+  <!-- TAB 4: IDEAS & COMMENTS MINER -->
+  <main id="tab-ideas" class="tab-pane">
+    <section class="card">
+      <div class="table-tools">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div class="pills" id="ideaPills">
+            <button class="pill active" onclick="setIdeaMode('ideas', this)">💡 Episode Ideas</button>
+            <button class="pill" onclick="setIdeaMode('all', this)">💬 All Comments</button>
+          </div>
+          <select id="ideaVidFilter" onchange="renderIdeas()"></select>
+          <select id="ideaSort" onchange="renderIdeas()">
+            <option value="likes">Most Liked</option>
+            <option value="newest">Newest</option>
+          </select>
+        </div>
+        <input type="search" id="ideaSearch" placeholder="Filter comments..." oninput="renderIdeas()" />
+      </div>
+      <div class="comments-grid" id="commentsGrid"></div>
+    </section>
+  </main>
+
+  <!-- TAB 5: AUDIENCE -->
+  <main id="tab-audience" class="tab-pane">
+    <section class="grid-equal">
+      <div class="card">
+        <div class="card-head"><div class="card-title">Top Countries (28d)</div></div>
+        <div class="chart-wrap"><canvas id="countryChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">Age & Gender (28d)</div></div>
+        <div class="chart-wrap"><canvas id="demoChart"></canvas></div>
+      </div>
+    </section>
+    <section class="grid-equal">
+      <div class="card">
+        <div class="card-head"><div class="card-title">Device Type (28d)</div></div>
+        <div class="chart-wrap sm"><canvas id="deviceChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">Subscribed vs. Non-Subscribed (28d)</div></div>
+        <div class="chart-wrap sm"><canvas id="subStatusChart"></canvas></div>
+      </div>
+    </section>
+    <section class="card">
+      <div class="card-head"><div class="card-title">Country Breakdown</div></div>
+      <div class="table-wrap">
+        <table style="min-width:460px;">
+          <thead><tr><th>Country</th><th class="num">Views (28d)</th><th class="num">Watch Hrs</th><th class="num">Avg View %</th></tr></thead>
+          <tbody id="countryTbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- TAB 6: COMPETITORS / OUTLIER TRACKER -->
+  <main id="tab-competitors" class="tab-pane">
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title">🎯 Competitor & Niche Outlier Tracker</div>
+        <div style="font-size:0.78rem;color:var(--muted);">Spot videos getting 2x–3x+ a channel's normal views</div>
+      </div>
+      <div class="comp-bar">
+        <input type="text" id="compHandleInput" placeholder="Enter YouTube @handle (e.g. @kurzgesagt or any Uzbek channel)" onkeydown="if(event.key==='Enter') addCompetitor()" />
+        <button class="primary" id="btnAddComp" onclick="addCompetitor()">+ Track Channel</button>
+      </div>
+      <div id="competitorsContainer"></div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Nav -->
+  <nav class="mobile-nav">
+    <button class="active" data-tab="overview" onclick="switchTab('overview')"><span class="ico">📊</span>Home</button>
+    <button data-tab="videos" onclick="switchTab('videos')"><span class="ico">🖼️</span>Videos</button>
+    <button data-tab="retention" onclick="switchTab('retention')"><span class="ico">🏁</span>Race</button>
+    <button data-tab="ideas" onclick="switchTab('ideas')"><span class="ico">💡</span>Ideas</button>
+    <button data-tab="audience" onclick="switchTab('audience')"><span class="ico">🌍</span>Audience</button>
+    <button data-tab="competitors" onclick="switchTab('competitors')"><span class="ico">🎯</span>Niche</button>
+  </nav>
+
+  <!-- Deep Video Inspector Modal -->
+  <div class="modal-backdrop" id="vidModal" onclick="if(event.target===this) closeModal()">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-vid-info">
+          <img class="modal-thumb" id="mThumb" src="" alt="" />
+          <div>
+            <h2 id="mTitle" style="font-size:1.05rem;margin-bottom:4px;"></h2>
+            <div id="mSub" style="font-size:0.8rem;color:var(--muted);margin-bottom:6px;"></div>
+            <a id="mLink" href="#" target="_blank" rel="noopener" style="font-size:0.8rem;color:var(--blue);text-decoration:none;">Open on YouTube ↗</a>
+          </div>
+        </div>
+        <button onclick="closeModal()">✕ Close</button>
+      </div>
+      <div class="drop-alert" id="mDropAlert" style="display:none;"></div>
+      <div class="kpi-grid" id="mKpis" style="margin-bottom:14px;"></div>
+      <div class="card" style="background:var(--card-2);margin-bottom:14px;">
+        <div class="card-head"><div class="card-title">Audience Retention Curve</div></div>
+        <div class="chart-wrap sm"><canvas id="mRetChart"></canvas></div>
+      </div>
+      <div class="grid-equal" style="margin-bottom:0;">
+        <div class="card" style="background:var(--card-2);">
+          <div class="card-head"><div class="card-title">Daily Views (28d)</div></div>
+          <div class="chart-wrap sm"><canvas id="mDailyChart"></canvas></div>
+        </div>
+        <div class="card" style="background:var(--card-2);">
+          <div class="card-head"><div class="card-title">Traffic Sources</div></div>
+          <div class="chart-wrap sm"><canvas id="mTrafficChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let DATA = null;
+    let IS_CLOUD = false;
+    let ENC_CACHE = null;
+    let activeTab = "overview";
+    let trendMetric = "views";
+    let trendDays = 28;
+    let videoView = "wall";
+    let videoFilter = "all";
+    let sortKey = "publishedAt";
+    let sortDir = -1;
+    let ideaMode = "ideas";
+    const charts = {};
+
+    const SOURCE_LABELS = {
+      SHORTS: "Shorts Feed", BROWSE: "Browse Features", SUGGESTED: "Suggested Videos",
+      YT_SEARCH: "YouTube Search", EXT_URL: "External", YT_CHANNEL: "Channel Page",
+      NOTIFICATION: "Notifications", PLAYLIST: "Playlists",
+      NO_LINK_OTHER: "Direct / Unknown", SUBSCRIBER: "Subscriptions",
+      RELATED_VIDEO: "Suggested Videos", YT_OTHER_PAGE: "Other YT Pages"
+    };
+    const COUNTRY_NAMES = {
+      UZ: "Uzbekistan", RU: "Russia", KZ: "Kazakhstan", KG: "Kyrgyzstan",
+      TJ: "Tajikistan", US: "United States", KR: "South Korea", TR: "Turkey",
+      DE: "Germany", GB: "United Kingdom", AE: "UAE", CA: "Canada",
+      PL: "Poland", UA: "Ukraine", BY: "Belarus", AZ: "Azerbaijan", TM: "Turkmenistan"
+    };
+    const DEVICE_LABELS = { MOBILE: "Mobile", TV: "TV", DESKTOP: "Desktop", TABLET: "Tablet", GAME_CONSOLE: "Console" };
+
+    const fmtNum = n => (n === null || n === undefined) ? "—" : Number(n).toLocaleString();
+    const fmtDur = sec => {
+      if (!sec) return "0:00";
+      sec = Math.round(sec);
+      return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+    };
+    const destroyChart = key => { if (charts[key]) { charts[key].destroy(); delete charts[key]; } };
+    const esc = s => String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+
+    function showToast(msg, ms = 3200) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove("show"), ms);
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+      document.getElementById("tab-" + tab).classList.add("active");
+      document.querySelectorAll(".nav-tab, .mobile-nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      if (!DATA) return;
+      if (tab === "retention") { renderLaunchRace(); renderRetention(); }
+      if (tab === "ideas") renderIdeas();
+      if (tab === "audience") renderAudience();
+      if (tab === "competitors") renderCompetitors();
+    }
+
+    function b64ToBytes(b64) {
+      const bin = atob(b64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return arr;
+    }
+
+    async function decryptPayload(encObj, passcode) {
+      const salt = b64ToBytes(encObj.salt);
+      const iv = b64ToBytes(encObj.iv);
+      const ct = b64ToBytes(encObj.ct);
+      const baseKey = await crypto.subtle.importKey(
+        "raw", new TextEncoder().encode(passcode), "PBKDF2", false, ["deriveKey"]
+      );
+      const aesKey = await crypto.subtle.deriveKey(
+        { name: "PBKDF2", salt, iterations: encObj.iter || 100000, hash: "SHA-256" },
+        baseKey, { name: "AES-GCM", length: 256 }, false, ["decrypt"]
+      );
+      const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, aesKey, ct);
+      return JSON.parse(new TextDecoder().decode(plainBuf));
+    }
+
+    async function unlockWithPin(savedPin) {
+      const pin = savedPin || document.getElementById("pinInput").value.trim();
+      const errEl = document.getElementById("lockErr");
+      if (!pin) { errEl.textContent = "Please enter your passcode."; return; }
+      try {
+        DATA = await decryptPayload(ENC_CACHE, pin);
+        localStorage.setItem("doppi_pin", pin);
+        document.getElementById("lockScreen").classList.remove("show");
+        errEl.textContent = "";
+        renderAll();
+      } catch (e) {
+        if (savedPin) {
+          localStorage.removeItem("doppi_pin");
+          document.getElementById("lockScreen").classList.add("show");
+        } else {
+          errEl.textContent = "Wrong passcode. Try again.";
+        }
+      }
+    }
+
+    function lockDashboard() {
+      localStorage.removeItem("doppi_pin");
+      document.getElementById("pinInput").value = "";
+      document.getElementById("lockScreen").classList.add("show");
+    }
+
+    async function loadData() {
+      // Try local live FastAPI server first; fall back to encrypted static Cloud bundle (data.enc)
+      const isHosted = location.hostname.endsWith("github.io") || location.protocol === "https:";
+      if (!isHosted) {
+        try {
+          const res = await fetch("/api/data");
+          if (res.ok) {
+            DATA = await res.json();
+            if (!DATA.needsSetup) renderAll();
+            return;
+          }
+        } catch (_) {}
+      }
+
+      IS_CLOUD = true;
+      document.getElementById("btnCsv").style.display = "none";
+      document.getElementById("btnLock").style.display = "inline-flex";
+      document.getElementById("btnSync").textContent = "↻ Refresh";
+      const res = await fetch("./data.enc?t=" + Date.now());
+      if (!res.ok) { showToast("Could not load cloud data.", 5000); return; }
+      ENC_CACHE = await res.json();
+      const saved = localStorage.getItem("doppi_pin");
+      if (saved) await unlockWithPin(saved);
+      else document.getElementById("lockScreen").classList.add("show");
+    }
+
+    async function syncNow() {
+      if (IS_CLOUD) {
+        const btn = document.getElementById("btnSync");
+        btn.disabled = true; btn.textContent = "Refreshing...";
+        try {
+          const res = await fetch("./data.enc?t=" + Date.now());
+          ENC_CACHE = await res.json();
+          const saved = localStorage.getItem("doppi_pin");
+          if (saved) await unlockWithPin(saved);
+          showToast("Refreshed latest cloud snapshot! (Auto-syncs every 2h)");
+        } finally { btn.disabled = false; btn.textContent = "↻ Refresh"; }
+        return;
+      }
+      const btn = document.getElementById("btnSync");
+      btn.disabled = true; btn.textContent = "Syncing...";
+      try {
+        const res = await fetch("/api/sync", { method: "POST" });
+        const body = await res.json();
+        if (!res.ok) showToast(body.detail || "Sync failed", 5000);
+        else { DATA = body; renderAll(); showToast("Synced latest YouTube stats!"); }
+      } catch (e) { showToast("Sync error: " + e.message, 5000); }
+      finally { btn.disabled = false; btn.textContent = "↻ Sync"; }
+    }
+
+    async function uploadCsv(ev) {
+      const file = ev.target.files[0]; if (!file) return;
+      try {
+        const res = await fetch("/api/import-csv", { method: "POST", headers: { "Content-Type": "text/csv" }, body: await file.text() });
+        const body = await res.json();
+        if (!res.ok) showToast(body.detail || "CSV import failed", 5000);
+        else { showToast(`Imported Impressions & CTR for ${body.importedCount} videos!`); await loadData(); }
+      } catch (e) { showToast("CSV error: " + e.message, 5000); }
+      finally { ev.target.value = ""; }
+    }
+
+    async function addCompetitor() {
+      const inp = document.getElementById("compHandleInput");
+      const handle = inp.value.trim(); if (!handle) return;
+      const btn = document.getElementById("btnAddComp");
+      btn.disabled = true; btn.textContent = "Fetching...";
+      try {
+        const res = await fetch("/api/competitors/add", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ handle })
+        });
+        const body = await res.json();
+        if (!res.ok) showToast(body.detail || "Could not find channel", 5000);
+        else {
+          DATA.competitors = body.competitors || [];
+          inp.value = "";
+          renderCompetitors();
+          showToast(`Tracking ${handle}!`);
+        }
+      } catch (e) { showToast("Error: " + e.message, 5000); }
+      finally { btn.disabled = false; btn.textContent = "+ Track Channel"; }
+    }
+
+    async function removeCompetitor(handle) {
+      const res = await fetch("/api/competitors/remove", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ handle })
+      });
+      const body = await res.json();
+      DATA.competitors = body.competitors || [];
+      renderCompetitors();
+      showToast(`Removed ${handle}`);
+    }
+
+    function renderAll() {
+      if (!DATA || !DATA.channel) return;
+      const ch = DATA.channel, sum = DATA.summary || {}, bench = DATA.benchmarks || {}, vel = DATA.velocity || {};
+      document.getElementById("chTitle").textContent = ch.title || "Do'ppi Analytics";
+      document.getElementById("chAvatar").innerHTML = ch.thumbnail ? `<img src="${ch.thumbnail}" alt="" />` : (ch.title || "D")[0].toUpperCase();
+      document.getElementById("syncMeta").textContent = `${ch.customUrl || ""} • Synced ${new Date(DATA.syncedAt).toLocaleString()}`;
+
+      const ideaCount = (DATA.comments || []).filter(c => c.isIdea).length;
+      document.getElementById("ideaCountBadge").textContent = ideaCount;
+
+      const kpis = [
+        { label: "Subscribers", value: fmtNum(sum.subscribers), delta: `+${fmtNum(sum.netSubs28d)} last 28d` },
+        { label: "Total Views", value: fmtNum(sum.totalViews), delta: `${fmtNum(sum.views28d)} last 28d` },
+        { label: "Watch Time", value: `${fmtNum(sum.totalWatchHours)} hrs`, delta: `${fmtNum(sum.watchHours28d)} hrs last 28d` },
+        { label: "Avg Retention", value: sum.avgRetentionPct ? `${sum.avgRetentionPct}%` : "—", delta: bench.medianHook30 ? `Median 30s hook: ${bench.medianHook30}%` : "All videos", muted: true },
+        { label: "Avg CTR", value: sum.avgCtr != null ? `${sum.avgCtr}%` : "Import CSV", delta: sum.totalImpressions ? `${fmtNum(sum.totalImpressions)} impr.` : "From Studio export", muted: !sum.totalImpressions },
+      ];
+      document.getElementById("kpiGrid").innerHTML = kpis.map(k => `
+        <div class="kpi"><div class="label">${k.label}</div><div class="value">${k.value}</div><div class="delta ${k.muted ? "muted" : ""}">${k.delta}</div></div>
+      `).join("");
+
+      document.getElementById("insightsGrid").innerHTML = (DATA.insights || []).map(i => `
+        <div class="insight ${i.type}" onclick="openModal('${i.videoId}')">
+          <div class="itag">${i.tag}</div><div class="imetric">${i.metric}</div>
+          <div class="ititle">${esc(i.title)}</div><div class="idetail">${esc(i.detail)}</div>
+        </div>
+      `).join("");
+
+      // Milestones
+      const targets = [
+        { label: "YPP Subscribers (1,000)", cur: sum.subscribers || 0, goal: 1000 },
+        { label: "YPP Watch Hours (4,000)", cur: sum.totalWatchHours || 0, goal: 4000 },
+        { label: "Next Sub Goal (5,000)", cur: sum.subscribers || 0, goal: 5000 },
+        { label: "Half-Million Views (500K)", cur: sum.totalViews || 0, goal: 500000 },
+      ];
+      document.getElementById("milestonesGrid").innerHTML = targets.map(t => {
+        const pct = Math.min(100, Math.round((t.cur / t.goal) * 100));
+        return `<div class="ms-item"><div class="ms-top"><span>${t.label}</span><strong style="color:${pct>=100?"var(--green)":"var(--text)"}">${pct>=100?"✓ Unlocked":pct+"%"}</strong></div><div class="ms-bar"><div class="ms-fill" style="width:${pct}%"></div></div></div>`;
+      }).join("");
+
+      // Velocity mini-summary on Overview
+      document.getElementById("velMeta").textContent = `${vel.snapshotCount || 0} snapshots • Auto-sync 30m`;
+      document.getElementById("velSummary").innerHTML = `
+        <span>Speed: <strong style="color:var(--green)">${fmtNum(vel.channelViewsPerHour || 0)} views/hr</strong></span>
+        <span>Gained: <strong>+${fmtNum(vel.channelViewsDelta || 0)}</strong> (${vel.windowHours || 0}h window)</span>
+      `;
+      const snaps = vel.snapshots || [];
+      destroyChart("velocity");
+      charts.velocity = new Chart(document.getElementById("velocityChart"), {
+        type: "line",
+        data: {
+          labels: snaps.map(s => new Date(s.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })),
+          datasets: [{ data: snaps.map(s => s.views), borderColor: "#22c55e", backgroundColor: "#22c55e22", fill: true, tension: 0.25, borderWidth: 2 }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+          scales: { x: { grid: { display: false }, ticks: { color: "#8b97ae" } }, y: { grid: { color: "#1f2737" }, ticks: { color: "#8b97ae" } } }
+        }
+      });
+
+      renderTrend();
+      renderTraffic();
+      renderVideos();
+      populateRetentionSelectors();
+      populateIdeaFilter();
+      if (activeTab === "retention") { renderLaunchRace(); renderRetention(); }
+      if (activeTab === "ideas") renderIdeas();
+      if (activeTab === "audience") renderAudience();
+      if (activeTab === "competitors") renderCompetitors();
+    }
+
+    function setTrendMetric(m, btn) {
+      trendMetric = m;
+      document.querySelectorAll("#metricPills .pill").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active"); renderTrend();
+    }
+    function setTrendDays(d, btn) {
+      trendDays = d;
+      document.querySelectorAll("#rangePills .pill").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active"); renderTrend();
+    }
+
+    function renderTrend() {
+      const series = (DATA.daily || []).slice(-trendDays);
+      const color = { views: "#38bdf8", watchHours: "#f97316", netSubscribers: "#22c55e" }[trendMetric];
+      destroyChart("trend");
+      charts.trend = new Chart(document.getElementById("trendChart"), {
+        type: "line",
+        data: {
+          labels: series.map(d => d.date.slice(5)),
+          datasets: [{ data: series.map(d => trendMetric === "watchHours" ? +(d.estimatedMinutesWatched/60).toFixed(2) : d[trendMetric]), borderColor: color, backgroundColor: color+"22", fill: true, tension: 0.3, pointRadius: series.length > 35 ? 0 : 2.5, borderWidth: 2.2 }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+          scales: { x: { grid: { display: false }, ticks: { color: "#8b97ae", maxTicksLimit: 8 } }, y: { grid: { color: "#1f2737" }, ticks: { color: "#8b97ae" } } }
+        }
+      });
+    }
+
+    function renderTraffic() {
+      const src = (DATA.trafficSources || []).slice(0, 7);
+      destroyChart("traffic");
+      charts.traffic = new Chart(document.getElementById("trafficChart"), {
+        type: "bar",
+        data: {
+          labels: src.map(s => SOURCE_LABELS[s.source] || s.source),
+          datasets: [{ data: src.map(s => s.views), backgroundColor: ["#f97316","#38bdf8","#a78bfa","#22c55e","#f472b6","#fbbf24","#64748b"], borderRadius: 6 }]
+        },
+        options: {
+          indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+          scales: { x: { grid: { color: "#1f2737" }, ticks: { color: "#8b97ae" } }, y: { grid: { display: false }, ticks: { color: "#eef2f8", font: { size: 11 } } } }
+        }
+      });
+    }
+
+    /* Videos & Thumbnail Wall */
+    function setVideoView(v, btn) {
+      videoView = v;
+      document.querySelectorAll("#viewModePills .pill").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById("thumbWallContainer").style.display = v === "wall" ? "grid" : "none";
+      document.getElementById("videoTableContainer").style.display = v === "table" ? "block" : "none";
+    }
+    function setVideoFilter(f, btn) {
+      videoFilter = f;
+      document.querySelectorAll("#typePills .pill").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active"); renderVideos();
+    }
+    function sortBy(key) {
+      if (sortKey === key) sortDir *= -1; else { sortKey = key; sortDir = -1; }
+      renderVideos();
+    }
+
+    function renderVideos() {
+      const q = (document.getElementById("searchBox").value || "").toLowerCase();
+      let list = [...(DATA.videos || [])];
+      if (videoFilter === "long") list = list.filter(v => !v.isShort);
+      if (videoFilter === "short") list = list.filter(v => v.isShort);
+      if (q) list = list.filter(v => v.title.toLowerCase().includes(q));
+
+      const valOf = (v, k) => k === "hook30Pct" ? (v.retentionMetrics?.hook30Pct ?? -1) : (v[k] ?? -1);
+      list.sort((a, b) => {
+        const av = valOf(a, sortKey), bv = valOf(b, sortKey);
+        return typeof av === "string" ? av.localeCompare(bv) * sortDir : (av - bv) * sortDir;
+      });
+
+      // Thumbnail Wall
+      document.getElementById("thumbWallContainer").innerHTML = list.map(v => {
+        const m = v.multiplier || 0;
+        const mCls = m >= 2.0 ? "fire" : m >= 1.1 ? "good" : "";
+        const mTxt = m >= 2.0 ? `${m}x 🔥` : `${m}x avg`;
+        const hook = v.retentionMetrics?.hook30Pct;
+        return `
+          <div class="tw-card" onclick="openModal('${v.id}')">
+            <div class="tw-img-wrap">
+              ${v.thumbnail ? `<img src="${v.thumbnail}" alt="" />` : ""}
+              <div class="tw-mult ${mCls}">${mTxt}</div>
+              <div class="tw-dur">${fmtDur(v.durationSeconds)}</div>
+            </div>
+            <div class="tw-body">
+              <div class="tw-title">${esc(v.title)}</div>
+              <div class="tw-stats">
+                <div><span>Views</span><strong>${fmtNum(v.views)}</strong></div>
+                <div><span>30s Hook</span><strong class="${hook>=65?'good':hook>=50?'mid':''}">${hook!=null?hook+'%':'—'}</strong></div>
+                <div><span>AVP / +Subs</span><strong>${v.averageViewPercentage?v.averageViewPercentage+'%':'—'} / +${fmtNum(v.subscribersGained)}</strong></div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // Data Table
+      document.getElementById("videoTbody").innerHTML = list.map(v => {
+        const hook = v.retentionMetrics?.hook30Pct;
+        const m = v.multiplier || 0;
+        return `
+          <tr onclick="openModal('${v.id}')">
+            <td>
+              <div class="vid-cell">
+                ${v.thumbnail ? `<img class="vid-thumb" src="${v.thumbnail}" alt="" />` : `<div class="vid-thumb"></div>`}
+                <div>
+                  <div class="vid-title">${esc(v.title)}</div>
+                  <div style="font-size:0.73rem;color:var(--muted);margin-top:2px;">
+                    ${(v.publishedAt||"").slice(0,10)} • ${fmtDur(v.durationSeconds)}
+                    <span class="badge ${v.isShort?'short':'long'}">${v.isShort?'SHORT':'LONG'}</span>
+                  </div>
+                </div>
+              </div>
+            </td>
+            <td class="num"><strong>${fmtNum(v.views)}</strong></td>
+            <td class="num ${m>=2?'good':m<0.7?'low':''}">${m}x</td>
+            <td class="num ${hook>=65?'good':hook>=50?'mid':hook!=null?'low':''}">${hook!=null?hook+'%':'—'}</td>
+            <td class="num ${v.averageViewPercentage>=50?'good':v.averageViewPercentage>=38?'mid':'low'}">${v.averageViewPercentage?v.averageViewPercentage+'%':'—'}</td>
+            <td class="num">${v.averageViewDuration?fmtDur(v.averageViewDuration):'—'}</td>
+            <td class="num" style="color:var(--green)">+${fmtNum(v.subscribersGained)}</td>
+            <td class="num">${v.subsPer1k || '—'}</td>
+            <td class="num">${v.ctr!=null?v.ctr+'%':'—'}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    /* Episode Launch Race (Day 0..14) */
+    function renderLaunchRace() {
+      const palette = ["#f97316", "#38bdf8", "#22c55e", "#a78bfa", "#f472b6", "#fbbf24"];
+      const raced = (DATA.videos || []).filter(v => v.launchRace && v.launchRace.length >= 2).slice(0, 6);
+      const maxDay = Math.max(7, ...raced.map(v => v.launchRace[v.launchRace.length - 1].day));
+      const labels = Array.from({ length: maxDay + 1 }, (_, i) => `Day ${i}`);
+      const datasets = raced.map((v, idx) => {
+        const byDay = Object.fromEntries(v.launchRace.map(r => [r.day, r.cumViews]));
+        return {
+          label: v.title.slice(0, 28),
+          data: labels.map((_, d) => byDay[d] ?? null),
+          borderColor: palette[idx % palette.length],
+          backgroundColor: "transparent",
+          tension: 0.25, borderWidth: idx === 0 ? 3 : 2, pointRadius: 2
+        };
+      });
+
+      destroyChart("race");
+      charts.race = new Chart(document.getElementById("raceChart"), {
+        type: "line",
+        data: { labels, datasets },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: { legend: { labels: { color: "#eef2f8", boxWidth: 12 } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: "#8b97ae" } },
+            y: { grid: { color: "#1f2737" }, ticks: { color: "#8b97ae" } }
+          }
+        }
+      });
+    }
+
+    /* Retention Comparator */
+    function populateRetentionSelectors() {
+      const withRet = (DATA.videos || []).filter(v => v.retention && v.retention.length > 0);
+      [0, 1, 2].forEach(idx => {
+        const sel = document.getElementById("retSel" + idx);
+        const prev = sel.value;
+        sel.innerHTML = `<option value="">— ${idx===0?"Select video":"Compare video "+(idx+1)} —</option>` +
+          withRet.map(v => `<option value="${v.id}">${esc(v.title.slice(0, 48))}</option>`).join("");
+        if (prev && withRet.some(v => v.id === prev)) sel.value = prev;
+        else if (withRet[idx]) sel.value = withRet[idx].id;
+      });
+    }
+
+    function renderRetention() {
+      const colors = ["#f97316", "#38bdf8", "#22c55e"];
+      const datasets = [], cards = [];
+      let labels = [];
+      [0, 1, 2].forEach(idx => {
+        const vidId = document.getElementById("retSel" + idx).value;
+        const v = (DATA.videos || []).find(x => x.id === vidId);
+        if (!v || !v.retention || !v.retention.length) return;
+        if (!labels.length) labels = v.retention.map(p => `${Math.round(p.t)}%`);
+        datasets.push({ label: v.title.slice(0, 30), data: v.retention.map(p => p.watchRatio), borderColor: colors[idx], backgroundColor: "transparent", tension: 0.25, pointRadius: 0, borderWidth: 2.3 });
+        const rm = v.retentionMetrics || {};
+        const dropTxt = rm.biggestDrop ? `-${rm.biggestDrop.dropPoints}% at ${rm.biggestDrop.fromTime}–${rm.biggestDrop.toTime}` : "None";
+        cards.push(`<div class="ret-mini" style="border-top:3px solid ${colors[idx]};"><div style="font-weight:700;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(v.title)}</div><div>30s Hook: <strong>${rm.hook30Pct??"—"}%</strong> • Mid: <strong>${rm.mid50Pct??"—"}%</strong> • End: <strong>${rm.end90Pct??"—"}%</strong></div><div style="color:var(--muted);margin-top:4px;font-size:0.75rem;">Steepest drop: ${dropTxt}</div></div>`);
+      });
+      document.getElementById("retCompareCards").innerHTML = cards.join("");
+      destroyChart("retention");
+      charts.retention = new Chart(document.getElementById("retentionChart"), {
+        type: "line", data: { labels, datasets },
+        options: {
+          responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+          plugins: { legend: { labels: { color: "#eef2f8", boxWidth: 12 } } },
+          scales: { x: { grid: { display: false }, ticks: { color: "#8b97ae", maxTicksLimit: 10 } }, y: { min: 0, max: 110, grid: { color: "#1f2737" }, ticks: { color: "#8b97ae", callback: v => v + "%" } } }
+        }
+      });
+    }
+
+    /* Comments & Ideas Miner */
+    function setIdeaMode(m, btn) {
+      ideaMode = m;
+      document.querySelectorAll("#ideaPills .pill").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active"); renderIdeas();
+    }
+    function populateIdeaFilter() {
+      const sel = document.getElementById("ideaVidFilter");
+      const prev = sel.value;
+      sel.innerHTML = `<option value="">All Videos</option>` +
+        (DATA.videos || []).map(v => `<option value="${v.id}">${esc(v.title.slice(0, 40))}</option>`).join("");
+      sel.value = prev;
+    }
+    function renderIdeas() {
+      let list = [...(DATA.comments || [])];
+      if (ideaMode === "ideas") list = list.filter(c => c.isIdea);
+      const vid = document.getElementById("ideaVidFilter").value;
+      if (vid) list = list.filter(c => c.videoId === vid);
+      const q = (document.getElementById("ideaSearch").value || "").toLowerCase();
+      if (q) list = list.filter(c => c.text.toLowerCase().includes(q) || c.author.toLowerCase().includes(q));
+      const sort = document.getElementById("ideaSort").value;
+      if (sort === "newest") list.sort((a, b) => (b.publishedAt || "").localeCompare(a.publishedAt || ""));
+      else list.sort((a, b) => b.likes - a.likes);
+
+      const grid = document.getElementById("commentsGrid");
+      if (!list.length) {
+        grid.innerHTML = `<div style="color:var(--muted);padding:16px;">No matching comments found. Try switching to "All Comments" or click Sync.</div>`;
+        return;
+      }
+      grid.innerHTML = list.map(c => `
+        <div class="cm-card ${c.isIdea ? "is-idea" : ""}">
+          <div class="cm-head">
+            <div class="cm-author">${c.authorAvatar ? `<img src="${c.authorAvatar}" alt="" />` : ""}${esc(c.author)}</div>
+            <div>${c.isIdea ? `<span class="badge idea">💡 IDEA</span>` : ""} <span style="color:var(--muted);">👍 ${c.likes}</span></div>
+          </div>
+          <div class="cm-text">${esc(c.text)}</div>
+          <div class="cm-foot">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:70%;">${esc(c.videoTitle)}</span>
+            <span>${(c.publishedAt || "").slice(0, 10)}</span>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    /* Audience */
+    function renderAudience() {
+      const aud = DATA.audience || {}, countries = aud.countries || [];
+      destroyChart("country");
+      charts.country = new Chart(document.getElementById("countryChart"), {
+        type: "bar",
+        data: { labels: countries.slice(0,8).map(c => COUNTRY_NAMES[c.code]||c.code), datasets: [{ data: countries.slice(0,8).map(c => c.views), backgroundColor: "#38bdf8", borderRadius: 6 }] },
+        options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { color: "#1f2737" }, ticks: { color: "#8b97ae" } }, y: { grid: { display: false }, ticks: { color: "#eef2f8" } } } }
+      });
+      document.getElementById("countryTbody").innerHTML = countries.map(c => `<tr><td><strong>${COUNTRY_NAMES[c.code]||c.code}</strong> <span style="color:var(--muted);font-size:0.76rem;">(${c.code})</span></td><td class="num">${fmtNum(c.views)}</td><td class="num">${fmtNum(c.watchHours)} hrs</td><td class="num">${c.avgViewPct}%</td></tr>`).join("");
+
+      const demo = aud.demographics || [], ages = [...new Set(demo.map(d => d.ageGroup))].sort();
+      destroyChart("demo");
+      charts.demo = new Chart(document.getElementById("demoChart"), {
+        type: "bar",
+        data: { labels: ages.map(a => a.replace("age","")), datasets: [{ label: "Male %", data: ages.map(a => demo.find(d => d.ageGroup===a && d.gender==="male")?.pct||0), backgroundColor: "#38bdf8", borderRadius: 4 }, { label: "Female %", data: ages.map(a => demo.find(d => d.ageGroup===a && d.gender==="female")?.pct||0), backgroundColor: "#f472b6", borderRadius: 4 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: "#eef2f8" } } }, scales: { x: { grid: { display: false }, ticks: { color: "#8b97ae" } }, y: { grid: { color: "#1f2737" }, ticks: { color: "#8b97ae", callback: v => v+"%" } } } }
+      });
+
+      const devs = aud.devices || [];
+      destroyChart("device");
+      charts.device = new Chart(document.getElementById("deviceChart"), {
+        type: "doughnut",
+        data: { labels: devs.map(d => DEVICE_LABELS[d.device]||d.device), datasets: [{ data: devs.map(d => d.views), backgroundColor: ["#f97316","#38bdf8","#22c55e","#a78bfa","#fbbf24"], borderWidth: 0 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "right", labels: { color: "#eef2f8" } } } }
+      });
+
+      const subs = aud.subscribedStatus || [];
+      destroyChart("subStatus");
+      charts.subStatus = new Chart(document.getElementById("subStatusChart"), {
+        type: "doughnut",
+        data: { labels: subs.map(s => s.status==="SUBSCRIBED"?"Subscribed":"Not Subscribed"), datasets: [{ data: subs.map(s => s.views), backgroundColor: ["#22c55e","#64748b"], borderWidth: 0 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "right", labels: { color: "#eef2f8" } } } }
+      });
+    }
+
+    /* Competitors */
+    function renderCompetitors() {
+      const comps = DATA.competitors || [];
+      const wrap = document.getElementById("competitorsContainer");
+      if (!comps.length) {
+        wrap.innerHTML = `<div style="color:var(--muted);padding:16px;text-align:center;">No channels tracked yet. Paste any YouTube <strong>@handle</strong> above (like an Uzbek animation or storytelling channel) to see their recent videos and viral outlier scores!</div>`;
+        return;
+      }
+      wrap.innerHTML = comps.map(c => `
+        <div class="comp-ch">
+          <div class="comp-ch-head">
+            <div style="display:flex;align-items:center;gap:10px;">
+              ${c.thumbnail ? `<img src="${c.thumbnail}" style="width:36px;height:36px;border-radius:50%;" />` : ""}
+              <div>
+                <strong>${esc(c.title)}</strong> <span style="color:var(--muted);font-size:0.8rem;">${esc(c.handle)}</span>
+                <div style="font-size:0.76rem;color:var(--muted);">${fmtNum(c.subscribers)} subs • Median recent video: ${fmtNum(c.medianRecentViews)} views</div>
+              </div>
+            </div>
+            <button onclick="removeCompetitor('${esc(c.handle)}')">✕ Remove</button>
+          </div>
+          <div class="thumb-wall">
+            ${(c.videos || []).slice(0, 6).map(v => `
+              <a href="${v.url}" target="_blank" rel="noopener" class="tw-card" style="text-decoration:none;color:inherit;background:var(--card);">
+                <div class="tw-img-wrap">
+                  ${v.thumbnail ? `<img src="${v.thumbnail}" alt="" />` : ""}
+                  <div class="tw-mult ${v.outlierScore>=2.5?'fire':v.outlierScore>=1.5?'good':''}">${v.outlierScore}x ${v.outlierScore>=2.5?'OUTLIER 🔥':'avg'}</div>
+                  <div class="tw-dur">${fmtDur(v.durationSeconds)}</div>
+                </div>
+                <div class="tw-body">
+                  <div class="tw-title">${esc(v.title)}</div>
+                  <div style="font-size:0.78rem;color:var(--muted);">${fmtNum(v.views)} views • ${(v.publishedAt||"").slice(0,10)}</div>
+                </div>
+              </a>
+            `).join("")}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    /* Deep Video Inspector */
+    function openModal(vidId) {
+      const v = (DATA.videos || []).find(x => x.id === vidId); if (!v) return;
+      document.getElementById("mThumb").src = v.thumbnail || "";
+      document.getElementById("mTitle").textContent = v.title;
+      document.getElementById("mSub").textContent = `Published ${(v.publishedAt||"").slice(0,10)} • ${fmtDur(v.durationSeconds)} • ${v.multiplier||1}x channel median`;
+      document.getElementById("mLink").href = v.url;
+
+      const rm = v.retentionMetrics || {};
+      const dropEl = document.getElementById("mDropAlert");
+      if (rm.biggestDrop) {
+        dropEl.style.display = "block";
+        dropEl.innerHTML = `⚠️ <strong>Steepest Retention Drop:</strong> -${rm.biggestDrop.dropPoints}% between <strong>${rm.biggestDrop.fromTime} – ${rm.biggestDrop.toTime}</strong>.`;
+      } else dropEl.style.display = "none";
+
+      const mk = [
+        { label: "Views", value: fmtNum(v.views), delta: `${fmtNum(Math.round(v.estimatedMinutesWatched/60))} watch hrs`, muted: true },
+        { label: `Hook (${rm.hookTargetSec||30}s)`, value: rm.hook30Pct!=null?rm.hook30Pct+"%":"—", delta: rm.mid50Pct!=null?`Mid: ${rm.mid50Pct}%`:"", muted: true },
+        { label: "Avg View %", value: v.averageViewPercentage?v.averageViewPercentage+"%":"—", delta: `AVD ${fmtDur(v.averageViewDuration)}`, muted: true },
+        { label: "Subs Gained", value: `+${fmtNum(v.subscribersGained)}`, delta: `${v.subsPer1k} / 1k views` },
+        { label: "Engagement", value: `${v.likeRatePct}% likes`, delta: `${fmtNum(v.likes)} likes • ${fmtNum(v.comments)} cmts`, muted: true },
+      ];
+      document.getElementById("mKpis").innerHTML = mk.map(k => `<div class="kpi" style="background:var(--card-2);"><div class="label">${k.label}</div><div class="value" style="font-size:1.2rem;">${k.value}</div><div class="delta ${k.muted?"muted":""}">${k.delta}</div></div>`).join("");
+      document.getElementById("vidModal").classList.add("open");
+
+      destroyChart("mRet");
+      const curve = v.retention || [];
+      charts.mRet = new Chart(document.getElementById("mRetChart"), {
+        type: "line", data: { labels: curve.map(p => `${Math.round(p.t)}%`), datasets: [{ data: curve.map(p => p.watchRatio), borderColor: "#f97316", backgroundColor: "#f9731622", fill: true, tension: 0.25, pointRadius: 0, borderWidth: 2.3 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { color: "#8b97ae", maxTicksLimit: 10 } }, y: { min: 0, max: 110, grid: { color: "#1f2737" }, ticks: { color: "#8b97ae", callback: val => val+"%" } } } }
+      });
+
+      destroyChart("mDaily");
+      const dv = v.dailyViews || [];
+      charts.mDaily = new Chart(document.getElementById("mDailyChart"), {
+        type: "bar", data: { labels: dv.map(d => d.date.slice(5)), datasets: [{ data: dv.map(d => d.views), backgroundColor: "#38bdf8", borderRadius: 4 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { color: "#8b97ae", maxTicksLimit: 7 } }, y: { grid: { color: "#1f2737" }, ticks: { color: "#8b97ae" } } } }
+      });
+
+      destroyChart("mTraffic");
+      const vt = (v.trafficSources || []).slice(0, 6);
+      charts.mTraffic = new Chart(document.getElementById("mTrafficChart"), {
+        type: "bar", data: { labels: vt.map(s => SOURCE_LABELS[s.source]||s.source), datasets: [{ data: vt.map(s => s.views), backgroundColor: ["#f97316","#38bdf8","#a78bfa","#22c55e","#fbbf24","#64748b"], borderRadius: 5 }] },
+        options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { color: "#1f2737" }, ticks: { color: "#8b97ae" } }, y: { grid: { display: false }, ticks: { color: "#eef2f8", font: { size: 11 } } } } }
+      });
+    }
+    function closeModal() { document.getElementById("vidModal").classList.remove("open"); }
+    document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+
+    loadData();
+  </script>
+</body>
+</html>
