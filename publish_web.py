@@ -102,15 +102,6 @@ def push_to_cloud(passcode: str | None = None) -> dict:
     if not (CLOUD_REPO_DIR / ".git").exists():
         return {"pushed": False, "reason": "cloud-repo not initialized"}
 
-    shutil.copy2(BASE_DIR / "sync.py", CLOUD_REPO_DIR / "sync.py")
-    shutil.copy2(BASE_DIR / "publish_web.py", CLOUD_REPO_DIR / "publish_web.py")
-    (CLOUD_REPO_DIR / "web").mkdir(parents=True, exist_ok=True)
-    shutil.copy2(WEB_DIR / "index.html", CLOUD_REPO_DIR / "web" / "index.html")
-    shutil.copy2(WEB_DIR / "manifest.json", CLOUD_REPO_DIR / "web" / "manifest.json")
-
-    publish(CLOUD_REPO_DIR / "docs", pin)
-    save_cloud_state(CLOUD_REPO_DIR / "cloud_state.enc", pin)
-
     def run_git(*args: str):
         return subprocess.run(
             ["git", *args],
@@ -120,7 +111,19 @@ def push_to_cloud(passcode: str | None = None) -> dict:
             timeout=30,
         )
 
-    run_git("pull", "--rebase", "--autostash")
+    # Sync with remote BEFORE writing generated files so data.enc can never have merge conflicts
+    run_git("fetch", "origin")
+    run_git("reset", "--hard", "origin/main")
+
+    shutil.copy2(BASE_DIR / "sync.py", CLOUD_REPO_DIR / "sync.py")
+    shutil.copy2(BASE_DIR / "publish_web.py", CLOUD_REPO_DIR / "publish_web.py")
+    (CLOUD_REPO_DIR / "web").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(WEB_DIR / "index.html", CLOUD_REPO_DIR / "web" / "index.html")
+    shutil.copy2(WEB_DIR / "manifest.json", CLOUD_REPO_DIR / "web" / "manifest.json")
+
+    publish(CLOUD_REPO_DIR / "docs", pin)
+    save_cloud_state(CLOUD_REPO_DIR / "cloud_state.enc", pin)
+
     run_git("add", "docs/data.enc", "docs/index.html", "docs/manifest.json", "sync.py", "publish_web.py", "web/index.html", "web/manifest.json")
     if (CLOUD_REPO_DIR / "cloud_state.enc").exists():
         run_git("add", "cloud_state.enc")
