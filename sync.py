@@ -32,6 +32,7 @@ LATEST_FILE = DATA_DIR / "latest.json"
 SNAPSHOTS_FILE = DATA_DIR / "snapshots.jsonl"
 STUDIO_CSV_FILE = DATA_DIR / "studio_csv.json"
 COMPETITORS_FILE = DATA_DIR / "competitors.json"
+STRATEGY_MD_FILE = DATA_DIR / "strategy_brief.md"
 
 SCOPES = [
     "https://www.googleapis.com/auth/youtube.readonly",
@@ -341,6 +342,148 @@ def compute_benchmarks_and_insights(videos: list[dict[str, Any]]) -> tuple[dict[
         })
 
     return benchmarks, insights
+
+
+def build_strategy_brief(
+    channel: dict[str, Any],
+    summary: dict[str, Any],
+    benchmarks: dict[str, Any],
+    videos: list[dict[str, Any]],
+    comments: list[dict[str, Any]],
+    audience: dict[str, Any],
+) -> dict[str, Any]:
+    """Generate a data-driven Weekly Strategy Brief for Do'ppi Bek."""
+    active = [v for v in videos if v["views"] >= 50]
+    med_hook = benchmarks.get("medianHook30", 0.0)
+    med_avp = benchmarks.get("medianAvp", 0.0)
+    med_subs = benchmarks.get("medianSubsPer1k", 0.0)
+
+    def grade(val: float, a_cut: float, b_cut: float, c_cut: float) -> str:
+        if val >= a_cut:
+            return "A+"
+        if val >= b_cut:
+            return "A"
+        if val >= c_cut:
+            return "B"
+        return "C"
+
+    scorecard = [
+        {
+            "label": "30s Hook Power",
+            "grade": grade(med_hook, 70, 60, 48) if med_hook else "—",
+            "value": f"{med_hook}% median",
+            "note": "Elite hooks are 65%+. Keep the first 15s fast and visual.",
+        },
+        {
+            "label": "Retention (AVP)",
+            "grade": grade(med_avp, 52, 43, 35) if med_avp else "—",
+            "value": f"{med_avp}% median",
+            "note": "Strong storytelling holds 45%+ across 5-10 min episodes.",
+        },
+        {
+            "label": "Sub Conversion",
+            "grade": grade(med_subs, 5.0, 3.0, 1.5) if med_subs else "—",
+            "value": f"{med_subs} / 1k views",
+            "note": "Above 3.0 subs per 1k views means strong brand loyalty.",
+        },
+        {
+            "label": "Growth Momentum",
+            "grade": grade(summary.get("views28d", 0), 250000, 100000, 25000),
+            "value": f"{summary.get('views28d', 0):,} (28d)",
+            "note": f"+{summary.get('netSubs28d', 0):,} net subs in the last 28 days.",
+        },
+    ]
+
+    # Winners vs Underperformers pattern analysis
+    by_views = sorted(active, key=lambda v: v["views"], reverse=True)
+    winners = by_views[:3]
+    laggards = list(reversed(by_views[-3:])) if len(by_views) >= 6 else by_views[3:]
+
+    avg_win_dur = round(sum(v["durationSeconds"] for v in winners) / max(1, len(winners))) if winners else 0
+    avg_lag_dur = round(sum(v["durationSeconds"] for v in laggards) / max(1, len(laggards))) if laggards else 0
+
+    wins_notes = []
+    if winners:
+        wins_notes.append(
+            f"Top 3 episodes average {round(sum(v['views'] for v in winners)/len(winners)):,} views "
+            f"and {fmt_mmss(avg_win_dur)} runtime."
+        )
+        top_v = winners[0]
+        wins_notes.append(
+            f"Biggest breakout: \"{top_v['title']}\" ({top_v['views']:,} views, "
+            f"{top_v['retentionMetrics'].get('hook30Pct', '—')}% 30s hook, +{top_v['subscribersGained']:,} subs)."
+        )
+    top_countries = audience.get("countries", [])[:3]
+    if top_countries:
+        ct_str = ", ".join(f"{c['code']} ({c['views']:,})" for c in top_countries)
+        wins_notes.append(f"Core audience markets (28d): {ct_str}.")
+
+    fix_notes = []
+    if laggards and avg_lag_dur:
+        fix_notes.append(
+            f"Lower-performing videos average {fmt_mmss(avg_lag_dur)} runtime vs {fmt_mmss(avg_win_dur)} for your top hits."
+        )
+    drops = [
+        (v, v["retentionMetrics"]["biggestDrop"])
+        for v in active[:6]
+        if v.get("retentionMetrics", {}).get("biggestDrop")
+    ]
+    drops.sort(key=lambda x: x[1]["dropPoints"], reverse=True)
+    for v, d in drops[:3]:
+        fix_notes.append(
+            f"Pacing check on \"{v['title'][:42]}\": -{d['dropPoints']}% viewer drop between {d['fromTime']}–{d['toTime']}."
+        )
+    if summary.get("avgCtr") is None:
+        fix_notes.append("CTR & Impressions not imported yet — drop a Studio CSV once a week to track thumbnail click power.")
+
+    # Ranked Next-Episode Ideas from Uzbek fan comments
+    idea_comments = sorted(
+        [c for c in comments if c.get("isIdea")],
+        key=lambda c: (c["likes"] * 3 + c.get("replies", 0) * 2, c.get("publishedAt", "")),
+        reverse=True,
+    )[:10]
+
+    ranked_ideas = [
+        {
+            "rank": idx + 1,
+            "text": c["text"],
+            "author": c["author"],
+            "likes": c["likes"],
+            "replies": c.get("replies", 0),
+            "sourceVideo": c["videoTitle"],
+        }
+        for idx, c in enumerate(idea_comments)
+    ]
+
+    brief = {
+        "generatedAt": datetime.now(timezone.utc).isoformat(),
+        "scorecard": scorecard,
+        "whatsWorking": wins_notes,
+        "whatToFix": fix_notes,
+        "rankedIdeas": ranked_ideas,
+    }
+
+    # Write markdown brief for direct use in workspace planning
+    md_lines = [
+        f"# {channel.get('title', 'Do`ppi')} — Weekly Strategy Brief",
+        f"_Generated: {brief['generatedAt'][:10]} | {summary.get('subscribers', 0):,} subs | {summary.get('totalViews', 0):,} views_",
+        "",
+        "## Scorecard",
+    ]
+    for s in scorecard:
+        md_lines.append(f"- **{s['label']} ({s['grade']}):** {s['value']} — {s['note']}")
+    md_lines.extend(["", "## What's Working"])
+    for w in wins_notes:
+        md_lines.append(f"- {w}")
+    md_lines.extend(["", "## What to Fix Next"])
+    for f in fix_notes:
+        md_lines.append(f"- {f}")
+    md_lines.extend(["", "## Top Audience Episode Requests (From Comments)"])
+    for idea in ranked_ideas:
+        md_lines.append(f"{idea['rank']}. **\"{idea['text']}\"** — {idea['likes']} likes _(on {idea['sourceVideo']})_")
+
+    STRATEGY_MD_FILE.write_text("\n".join(md_lines) + "\n", encoding="utf-8")
+    return brief
 
 
 def compute_velocity(videos: list[dict[str, Any]]) -> dict[str, Any]:
@@ -903,12 +1046,23 @@ def sync_youtube(max_videos: int = 100) -> dict[str, Any]:
     avg_avp = round(sum(avp_vals) / len(avp_vals), 1) if avp_vals else 0.0
 
     benchmarks, insights = compute_benchmarks_and_insights(videos_list)
+    summary_obj = {
+        "subscribers": channel_info["subscribers"],
+        "totalViews": max(channel_info["totalViews"], sum(v["views"] for v in videos_list)),
+        "totalWatchHours": total_watch_hrs,
+        "avgRetentionPct": avg_avp,
+        "views28d": views_28d,
+        "watchHours28d": watch_hrs_28d,
+        "netSubs28d": subs_net_28d,
+        "totalImpressions": None,
+        "avgCtr": None,
+    }
 
     synced_at = datetime.now(timezone.utc).isoformat()
     snap = {
         "ts": synced_at,
         "subscribers": channel_info["subscribers"],
-        "totalViews": max(channel_info["totalViews"], sum(v["views"] for v in videos_list)),
+        "totalViews": summary_obj["totalViews"],
         "videos": {v["id"]: v["views"] for v in videos_list[:30]},
     }
     with SNAPSHOTS_FILE.open("a", encoding="utf-8") as f:
@@ -917,21 +1071,11 @@ def sync_youtube(max_videos: int = 100) -> dict[str, Any]:
     velocity = compute_velocity(videos_list)
 
     payload: dict[str, Any] = {
-        "version": 3,
+        "version": 4,
         "syncedAt": synced_at,
         "isDemo": False,
         "channel": channel_info,
-        "summary": {
-            "subscribers": channel_info["subscribers"],
-            "totalViews": max(channel_info["totalViews"], sum(v["views"] for v in videos_list)),
-            "totalWatchHours": total_watch_hrs,
-            "avgRetentionPct": avg_avp,
-            "views28d": views_28d,
-            "watchHours28d": watch_hrs_28d,
-            "netSubs28d": subs_net_28d,
-            "totalImpressions": None,
-            "avgCtr": None,
-        },
+        "summary": summary_obj,
         "benchmarks": benchmarks,
         "insights": insights,
         "daily": daily_series,
@@ -946,6 +1090,10 @@ def sync_youtube(max_videos: int = 100) -> dict[str, Any]:
     csv_cache = load_studio_csv_cache()
     if csv_cache:
         merge_studio_csv_into_data(payload, csv_cache)
+
+    payload["strategy"] = build_strategy_brief(
+        channel_info, payload["summary"], benchmarks, videos_list, comments_list, audience
+    )
 
     LATEST_FILE.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
     return payload

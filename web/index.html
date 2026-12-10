@@ -347,6 +347,7 @@
     </div>
     <div class="actions">
       <button class="primary" id="btnSync" onclick="syncNow()">↻ Sync</button>
+      <button id="btnCloud" onclick="pushCloudNow()">☁ Push to Phone</button>
       <button id="btnCsv" onclick="document.getElementById('csvInput').click()">↑ Studio CSV</button>
       <button id="btnLock" style="display:none;" onclick="lockDashboard()">🔒</button>
       <input type="file" id="csvInput" accept=".csv,text/csv" style="display:none" onchange="uploadCsv(event)" />
@@ -358,6 +359,7 @@
     <button class="nav-tab" data-tab="videos" onclick="switchTab('videos')">Videos & Wall</button>
     <button class="nav-tab" data-tab="retention" onclick="switchTab('retention')">Retention & Race</button>
     <button class="nav-tab" data-tab="ideas" onclick="switchTab('ideas')">Ideas <span class="tab-count" id="ideaCountBadge">0</span></button>
+    <button class="nav-tab" data-tab="strategy" onclick="switchTab('strategy')">🧠 Strategy</button>
     <button class="nav-tab" data-tab="audience" onclick="switchTab('audience')">Audience</button>
     <button class="nav-tab" data-tab="competitors" onclick="switchTab('competitors')">Competitors</button>
   </nav>
@@ -500,6 +502,28 @@
     </section>
   </main>
 
+  <!-- TAB 4.5: WEEKLY STRATEGY BRIEF -->
+  <main id="tab-strategy" class="tab-pane">
+    <section class="kpi-grid" id="strategyScorecard"></section>
+    <section class="grid-equal">
+      <div class="card">
+        <div class="card-head"><div class="card-title">✅ What's Working</div></div>
+        <ul id="stratWorking" style="padding-left:18px;display:flex;flex-direction:column;gap:8px;font-size:0.88rem;"></ul>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">🛠️ What to Fix Next</div></div>
+        <ul id="stratFix" style="padding-left:18px;display:flex;flex-direction:column;gap:8px;font-size:0.88rem;"></ul>
+      </div>
+    </section>
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title">🔥 Top Ranked Next-Episode Ideas (From Your Audience)</div>
+        <button onclick="copyStrategyIdeas()">📋 Copy Top Ideas</button>
+      </div>
+      <div class="comments-grid" id="stratIdeasGrid"></div>
+    </section>
+  </main>
+
   <!-- TAB 5: AUDIENCE -->
   <main id="tab-audience" class="tab-pane">
     <section class="grid-equal">
@@ -554,8 +578,8 @@
     <button data-tab="videos" onclick="switchTab('videos')"><span class="ico">🖼️</span>Videos</button>
     <button data-tab="retention" onclick="switchTab('retention')"><span class="ico">🏁</span>Race</button>
     <button data-tab="ideas" onclick="switchTab('ideas')"><span class="ico">💡</span>Ideas</button>
-    <button data-tab="audience" onclick="switchTab('audience')"><span class="ico">🌍</span>Audience</button>
-    <button data-tab="competitors" onclick="switchTab('competitors')"><span class="ico">🎯</span>Niche</button>
+    <button data-tab="strategy" onclick="switchTab('strategy')"><span class="ico">🧠</span>Plan</button>
+    <button data-tab="audience" onclick="switchTab('audience')"><span class="ico">🌍</span>Crowd</button>
   </nav>
 
   <!-- Deep Video Inspector Modal -->
@@ -647,6 +671,7 @@
       if (!DATA) return;
       if (tab === "retention") { renderLaunchRace(); renderRetention(); }
       if (tab === "ideas") renderIdeas();
+      if (tab === "strategy") renderStrategy();
       if (tab === "audience") renderAudience();
       if (tab === "competitors") renderCompetitors();
     }
@@ -715,6 +740,7 @@
 
       IS_CLOUD = true;
       document.getElementById("btnCsv").style.display = "none";
+      document.getElementById("btnCloud").style.display = "none";
       document.getElementById("btnLock").style.display = "inline-flex";
       document.getElementById("btnSync").textContent = "↻ Refresh";
       const res = await fetch("./data.enc?t=" + Date.now());
@@ -860,8 +886,59 @@
       populateIdeaFilter();
       if (activeTab === "retention") { renderLaunchRace(); renderRetention(); }
       if (activeTab === "ideas") renderIdeas();
+      if (activeTab === "strategy") renderStrategy();
       if (activeTab === "audience") renderAudience();
       if (activeTab === "competitors") renderCompetitors();
+    }
+
+    async function pushCloudNow() {
+      const btn = document.getElementById("btnCloud");
+      btn.disabled = true; btn.textContent = "Pushing...";
+      try {
+        const res = await fetch("/api/publish-cloud", { method: "POST" });
+        const body = await res.json();
+        if (!res.ok) showToast(body.detail || "Push failed", 5000);
+        else showToast("Pushed latest stats, CTR & competitors to your 24/7 Phone URL!");
+      } catch (e) { showToast("Push error: " + e.message, 5000); }
+      finally { btn.disabled = false; btn.textContent = "☁ Push to Phone"; }
+    }
+
+    function renderStrategy() {
+      const st = DATA.strategy || {};
+      const gradeColor = g => g === "A+" || g === "A" ? "var(--green)" : g === "B" ? "var(--amber)" : "var(--red)";
+      document.getElementById("strategyScorecard").innerHTML = (st.scorecard || []).map(s => `
+        <div class="kpi">
+          <div class="label">${esc(s.label)}</div>
+          <div class="value" style="display:flex;align-items:baseline;justify-content:space-between;">
+            <span style="font-size:1.15rem;">${esc(s.value)}</span>
+            <span style="color:${gradeColor(s.grade)};font-size:1.45rem;">${esc(s.grade)}</span>
+          </div>
+          <div class="delta muted">${esc(s.note)}</div>
+        </div>
+      `).join("");
+
+      document.getElementById("stratWorking").innerHTML = (st.whatsWorking || []).map(w => `<li>${esc(w)}</li>`).join("") || "<li>Run Sync to generate insights.</li>";
+      document.getElementById("stratFix").innerHTML = (st.whatToFix || []).map(f => `<li>${esc(f)}</li>`).join("") || "<li>No issues flagged!</li>";
+
+      document.getElementById("stratIdeasGrid").innerHTML = (st.rankedIdeas || []).map(i => `
+        <div class="cm-card is-idea">
+          <div class="cm-head">
+            <span class="badge idea">#${i.rank} TOP REQUEST</span>
+            <span style="color:var(--muted);">👍 ${i.likes} • 💬 ${i.replies}</span>
+          </div>
+          <div class="cm-text">${esc(i.text)}</div>
+          <div class="cm-foot">
+            <span>by ${esc(i.author)}</span>
+            <span style="max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(i.sourceVideo)}</span>
+          </div>
+        </div>
+      `).join("") || `<div style="color:var(--muted);">No episode ideas yet.</div>`;
+    }
+
+    function copyStrategyIdeas() {
+      const ideas = (DATA.strategy?.rankedIdeas || []).map(i => `${i.rank}. "${i.text}" (${i.likes} likes)`).join("\n");
+      if (!ideas) return;
+      navigator.clipboard.writeText(ideas).then(() => showToast("Copied top episode ideas to clipboard!"));
     }
 
     function setTrendMetric(m, btn) {

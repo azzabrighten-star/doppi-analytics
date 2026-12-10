@@ -21,14 +21,16 @@ jobs:
       - name: Install dependencies
         run: pip install --quiet google-api-python-client google-auth-oauthlib google-auth-httplib2 cryptography
 
-      - name: Restore OAuth secrets
+      - name: Restore OAuth secrets & encrypted state
         env:
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_TOKEN: ${{ secrets.YT_TOKEN }}
+          DASHBOARD_PIN: ${{ secrets.DASHBOARD_PIN }}
         run: |
           mkdir -p secrets data
           printf '%s' "$YT_CLIENT_SECRET" > secrets/client_secret.json
           printf '%s' "$YT_TOKEN" > secrets/token.json
+          python publish_web.py --restore-state
 
       - name: Pull latest YouTube analytics & encrypt
         env:
