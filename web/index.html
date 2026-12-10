@@ -324,6 +324,72 @@
       letter-spacing: 0.08em; margin-bottom: 12px;
     }
     .lock-err { color: var(--red); font-size: 0.8rem; min-height: 18px; margin-bottom: 10px; }
+
+    /* Pre-Publish Thumbnail & Title Simulator */
+    .sim-inputs {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px; margin-bottom: 16px;
+    }
+    .sim-box {
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .drop-zone {
+      border: 2px dashed #36435e; border-radius: 10px; padding: 18px 12px;
+      text-align: center; cursor: pointer; font-size: 0.82rem; color: var(--muted);
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .drop-zone:hover, .drop-zone.drag { border-color: var(--accent); background: rgba(249,115,22,0.08); color: var(--text); }
+    .yt-stage {
+      border-radius: 14px; padding: 18px; transition: background 0.2s, color 0.2s;
+      border: 1px solid var(--border);
+    }
+    .yt-stage.yt-dark { background: #0f0f0f; color: #f1f1f1; }
+    .yt-stage.yt-light { background: #ffffff; color: #0f0f0f; }
+    .yt-grid-desktop {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px;
+    }
+    .yt-grid-mobile {
+      max-width: 390px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px;
+    }
+    .yt-grid-sidebar {
+      max-width: 410px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px;
+    }
+    .yt-card { font-family: Roboto, Arial, sans-serif; }
+    .yt-thumb-box {
+      position: relative; aspect-ratio: 16 / 9; border-radius: 12px;
+      overflow: hidden; background: #222;
+    }
+    .yt-grid-mobile .yt-thumb-box { border-radius: 0; }
+    .yt-thumb-box img { width: 100%; height: 100%; object-fit: cover; display: block; transition: filter 0.2s; }
+    .yt-stage.squint .yt-thumb-box img { filter: blur(3.5px); }
+    .yt-time {
+      position: absolute; bottom: 8px; right: 8px;
+      background: rgba(0,0,0,0.82); color: #fff;
+      font-size: 12px; font-weight: 600; padding: 2px 5px; border-radius: 4px;
+    }
+    .yt-safezone {
+      display: none; position: absolute; bottom: 0; right: 0; width: 22%; height: 22%;
+      border-top: 2px dashed #f87171; border-left: 2px dashed #f87171;
+      background: rgba(248,113,113,0.22); pointer-events: none;
+    }
+    .yt-stage.show-safe .yt-safezone { display: block; }
+    .yt-draft-tag {
+      position: absolute; top: 8px; left: 8px;
+      background: var(--accent); color: #fff; font-size: 11px; font-weight: 800;
+      padding: 2px 7px; border-radius: 6px; letter-spacing: 0.04em;
+    }
+    .yt-meta { display: flex; gap: 11px; margin-top: 10px; }
+    .yt-av { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: #333; flex-shrink: 0; }
+    .yt-title {
+      font-size: 15px; font-weight: 600; line-height: 1.32;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .yt-sub { font-size: 12.5px; opacity: 0.68; margin-top: 3px; }
+    .yt-side-card { display: flex; gap: 9px; font-family: Roboto, Arial, sans-serif; }
+    .yt-side-card .yt-thumb-box { width: 168px; flex-shrink: 0; border-radius: 8px; }
+    .yt-side-card .yt-title { font-size: 13.5px; }
+    .yt-side-card .yt-sub { font-size: 11.5px; }
   </style>
 </head>
 <body>
@@ -360,6 +426,7 @@
     <button class="nav-tab" data-tab="retention" onclick="switchTab('retention')">Retention & Race</button>
     <button class="nav-tab" data-tab="ideas" onclick="switchTab('ideas')">Ideas <span class="tab-count" id="ideaCountBadge">0</span></button>
     <button class="nav-tab" data-tab="strategy" onclick="switchTab('strategy')">🧠 Strategy</button>
+    <button class="nav-tab" data-tab="simulator" onclick="switchTab('simulator')">🎨 Thumb Test</button>
     <button class="nav-tab" data-tab="audience" onclick="switchTab('audience')">Audience</button>
     <button class="nav-tab" data-tab="competitors" onclick="switchTab('competitors')">Competitors</button>
   </nav>
@@ -524,6 +591,72 @@
     </section>
   </main>
 
+  <!-- TAB 4.8: PRE-PUBLISH THUMBNAIL & TITLE SIMULATOR -->
+  <main id="tab-simulator" class="tab-pane">
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title">🎨 Pre-Publish Thumbnail & Title Simulator</div>
+        <div style="font-size:0.78rem;color:var(--muted);">Test Option A vs Option B right next to your real Do'ppi hits before uploading</div>
+      </div>
+
+      <div class="sim-inputs">
+        <div class="sim-box">
+          <div style="font-weight:700;font-size:0.86rem;color:var(--accent);">Draft Option A</div>
+          <div class="drop-zone" id="dropA" onclick="document.getElementById('fileA').click()"
+               ondragover="event.preventDefault();this.classList.add('drag')"
+               ondragleave="this.classList.remove('drag')"
+               ondrop="handleSimDrop(event, 'A')">
+            📷 Click or drop Thumbnail A (16:9 PNG/JPG)
+          </div>
+          <input type="file" id="fileA" accept="image/*" style="display:none" onchange="handleSimFile(event, 'A')" />
+          <input type="text" id="titleA" placeholder="Draft Title A (e.g. Maktabga 7 Kun Qamalib Qolsang...)" oninput="renderSimulator()" />
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.76rem;">
+            <span id="lenA" style="color:var(--muted);">0 chars (sweet spot: 40–60)</span>
+            <input type="text" id="durA" value="6:45" style="width:72px;text-align:center;padding:4px 6px;" oninput="renderSimulator()" title="Duration" />
+          </div>
+        </div>
+
+        <div class="sim-box">
+          <div style="font-weight:700;font-size:0.86rem;color:var(--blue);">Draft Option B (Optional A/B)</div>
+          <div class="drop-zone" id="dropB" onclick="document.getElementById('fileB').click()"
+               ondragover="event.preventDefault();this.classList.add('drag')"
+               ondragleave="this.classList.remove('drag')"
+               ondrop="handleSimDrop(event, 'B')">
+            📷 Click or drop Thumbnail B to compare side-by-side
+          </div>
+          <input type="file" id="fileB" accept="image/*" style="display:none" onchange="handleSimFile(event, 'B')" />
+          <input type="text" id="titleB" placeholder="Draft Title B (optional)" oninput="renderSimulator()" />
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.76rem;">
+            <span id="lenB" style="color:var(--muted);">0 chars</span>
+            <button style="padding:4px 9px;font-size:0.75rem;" onclick="clearSimB()">Clear B</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-tools" style="margin-bottom:14px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <div class="pills" id="simLayoutPills">
+            <button class="pill active" onclick="setSimLayout('desktop', this)">🖥️ Desktop Feed</button>
+            <button class="pill" onclick="setSimLayout('mobile', this)">📱 Mobile Feed</button>
+            <button class="pill" onclick="setSimLayout('sidebar', this)">📐 Tiny Sidebar</button>
+          </div>
+          <div class="pills" id="simThemePills">
+            <button class="pill active" onclick="setSimTheme('yt-dark', this)">Dark YT</button>
+            <button class="pill" onclick="setSimTheme('yt-light', this)">Light YT</button>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="btnSquint" onclick="toggleSimOpt('squint', this)">👁️ Squint Test</button>
+          <button id="btnSafe" onclick="toggleSimOpt('show-safe', this)">🟥 Timestamp Safe-Zone</button>
+        </div>
+      </div>
+
+      <div id="ytStage" class="yt-stage yt-dark">
+        <div id="ytPreviewGrid" class="yt-grid-desktop"></div>
+      </div>
+    </section>
+  </main>
+
   <!-- TAB 5: AUDIENCE -->
   <main id="tab-audience" class="tab-pane">
     <section class="grid-equal">
@@ -579,7 +712,7 @@
     <button data-tab="retention" onclick="switchTab('retention')"><span class="ico">🏁</span>Race</button>
     <button data-tab="ideas" onclick="switchTab('ideas')"><span class="ico">💡</span>Ideas</button>
     <button data-tab="strategy" onclick="switchTab('strategy')"><span class="ico">🧠</span>Plan</button>
-    <button data-tab="audience" onclick="switchTab('audience')"><span class="ico">🌍</span>Crowd</button>
+    <button data-tab="simulator" onclick="switchTab('simulator')"><span class="ico">🎨</span>Thumb</button>
   </nav>
 
   <!-- Deep Video Inspector Modal -->
@@ -672,6 +805,7 @@
       if (tab === "retention") { renderLaunchRace(); renderRetention(); }
       if (tab === "ideas") renderIdeas();
       if (tab === "strategy") renderStrategy();
+      if (tab === "simulator") renderSimulator();
       if (tab === "audience") renderAudience();
       if (tab === "competitors") renderCompetitors();
     }
@@ -939,6 +1073,142 @@
       const ideas = (DATA.strategy?.rankedIdeas || []).map(i => `${i.rank}. "${i.text}" (${i.likes} likes)`).join("\n");
       if (!ideas) return;
       navigator.clipboard.writeText(ideas).then(() => showToast("Copied top episode ideas to clipboard!"));
+    }
+
+    /* Pre-Publish Thumbnail & Title Simulator */
+    let simImgA = "";
+    let simImgB = "";
+    let simLayout = "desktop";
+    let simTheme = "yt-dark";
+
+    function loadSimFile(file, slot) {
+      if (!file || !file.type.startsWith("image/")) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        if (slot === "A") {
+          simImgA = e.target.result;
+          document.getElementById("dropA").textContent = "✓ Loaded: " + file.name;
+        } else {
+          simImgB = e.target.result;
+          document.getElementById("dropB").textContent = "✓ Loaded: " + file.name;
+        }
+        renderSimulator();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleSimFile(ev, slot) { loadSimFile(ev.target.files[0], slot); }
+    function handleSimDrop(ev, slot) {
+      ev.preventDefault();
+      document.getElementById("drop" + slot).classList.remove("drag");
+      loadSimFile(ev.dataTransfer.files[0], slot);
+    }
+    function clearSimB() {
+      simImgB = "";
+      document.getElementById("titleB").value = "";
+      document.getElementById("dropB").textContent = "📷 Click or drop Thumbnail B to compare side-by-side";
+      renderSimulator();
+    }
+    function setSimLayout(l, btn) {
+      simLayout = l;
+      document.querySelectorAll("#simLayoutPills .pill").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderSimulator();
+    }
+    function setSimTheme(t, btn) {
+      simTheme = t;
+      document.querySelectorAll("#simThemePills .pill").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      const st = document.getElementById("ytStage");
+      st.classList.remove("yt-dark", "yt-light");
+      st.classList.add(t);
+    }
+    function toggleSimOpt(cls, btn) {
+      const on = document.getElementById("ytStage").classList.toggle(cls);
+      btn.classList.toggle("primary", on);
+    }
+
+    function renderSimulator() {
+      const ch = DATA?.channel || { title: "Do'ppi Bek", thumbnail: "" };
+      const tA = document.getElementById("titleA").value.trim() || "AGAR Maktabga 7 Kun Qamalib Qolsang Nima Bo'ladi? 😱";
+      const tB = document.getElementById("titleB").value.trim();
+      const durA = document.getElementById("durA").value.trim() || "6:45";
+
+      const updateLen = (id, len) => {
+        const el = document.getElementById(id);
+        const status = len === 0 ? "sweet spot: 40–60" : len <= 60 ? "✓ ideal length" : len <= 72 ? "⚠ may cut on mobile" : "✕ too long (truncated)";
+        el.textContent = `${len} chars (${status})`;
+        el.style.color = len === 0 ? "var(--muted)" : len <= 60 ? "var(--green)" : len <= 72 ? "var(--amber)" : "var(--red)";
+      };
+      updateLen("lenA", document.getElementById("titleA").value.trim().length);
+      updateLen("lenB", tB.length);
+
+      const realVids = (DATA?.videos || []).filter(v => v.thumbnail).slice(0, 4);
+      const cards = [];
+      cards.push({
+        badge: "DRAFT A",
+        thumb: simImgA || (realVids[0]?.thumbnail || ""),
+        title: tA,
+        dur: durA,
+        meta: `${ch.title} • Just now`
+      });
+      if (simImgB || tB) {
+        cards.push({
+          badge: "DRAFT B",
+          thumb: simImgB || simImgA || (realVids[0]?.thumbnail || ""),
+          title: tB || tA,
+          dur: durA,
+          meta: `${ch.title} • Just now`
+        });
+      }
+      realVids.forEach(v => {
+        cards.push({
+          badge: "",
+          thumb: v.thumbnail,
+          title: v.title,
+          dur: fmtDur(v.durationSeconds),
+          meta: `${ch.title} • ${fmtNum(v.views)} views`
+        });
+      });
+
+      const grid = document.getElementById("ytPreviewGrid");
+      grid.className = simLayout === "mobile" ? "yt-grid-mobile" : simLayout === "sidebar" ? "yt-grid-sidebar" : "yt-grid-desktop";
+
+      grid.innerHTML = cards.map(c => {
+        if (simLayout === "sidebar") {
+          return `
+            <div class="yt-side-card">
+              <div class="yt-thumb-box">
+                ${c.thumb ? `<img src="${c.thumb}" alt="" />` : ""}
+                ${c.badge ? `<div class="yt-draft-tag">${c.badge}</div>` : ""}
+                <div class="yt-time">${esc(c.dur)}</div>
+                <div class="yt-safezone"></div>
+              </div>
+              <div style="flex:1;min-width:0;">
+                <div class="yt-title">${esc(c.title)}</div>
+                <div class="yt-sub">${esc(c.meta)}</div>
+              </div>
+            </div>
+          `;
+        }
+        return `
+          <div class="yt-card">
+            <div class="yt-thumb-box">
+              ${c.thumb ? `<img src="${c.thumb}" alt="" />` : ""}
+              ${c.badge ? `<div class="yt-draft-tag">${c.badge}</div>` : ""}
+              <div class="yt-time">${esc(c.dur)}</div>
+              <div class="yt-safezone"></div>
+            </div>
+            <div class="yt-meta">
+              ${ch.thumbnail ? `<img class="yt-av" src="${ch.thumbnail}" alt="" />` : `<div class="yt-av"></div>`}
+              <div style="flex:1;min-width:0;">
+                <div class="yt-title">${esc(c.title)}</div>
+                <div class="yt-sub">${esc(c.meta)}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
     }
 
     function setTrendMetric(m, btn) {
