@@ -94,52 +94,88 @@ def save_studio_csv_cache(cache: dict[str, dict[str, Any]]) -> None:
 
 def parse_studio_csv_text(csv_text: str) -> dict[str, Any]:
     cleaned = csv_text.lstrip("\ufeff")
-    reader = csv.DictReader(io.StringIO(cleaned))
+    first_line = cleaned.splitlines()[0] if cleaned.splitlines() else ""
+    delimiter = ";" if first_line.count(";") > first_line.count(",") else ","
+    reader = csv.DictReader(io.StringIO(cleaned), delimiter=delimiter)
     if not reader.fieldnames:
         raise ValueError("CSV has no header row.")
 
     headers = {h.strip().lower(): h for h in reader.fieldnames if h}
     id_col = next(
-        (headers[c] for c in ("content", "video", "video id", "videoid", "id") if c in headers),
+        (
+            headers[c]
+            for c in (
+                "content",
+                "video",
+                "video id",
+                "videoid",
+                "id",
+                "контент",
+                "видео",
+                "id видео",
+                "kontent",
+            )
+            if c in headers
+        ),
         None,
     )
-    imp_col = next((orig for k, orig in headers.items() if k == "impressions"), None)
+    imp_col = next(
+        (
+            orig
+            for k, orig in headers.items()
+            if k in ("impressions", "показы", "ko'rsatishlar", "ko‘rsatishlar")
+            or ("показ" in k and "ctr" not in k and "%" not in k and "просмотр" not in k)
+        ),
+        None,
+    )
     ctr_col = next(
         (
             orig
             for k, orig in headers.items()
-            if "click-through" in k or k in ("ctr", "impressions ctr", "impressions click-through rate (%)")
+            if "click-through" in k
+            or "ctr" in k
+            or "кликабельн" in k
         ),
         None,
     )
 
     if not id_col:
         raise ValueError(
-            f"Could not find video ID column ('Content'). Found headers: {list(reader.fieldnames)}"
+            f"Could not find video ID column ('Content' / 'Контент'). Found headers: {list(reader.fieldnames)}"
         )
 
     cache = load_studio_csv_cache()
     imported = 0
 
+    def _clean_int(val: str) -> int:
+        s = re.sub(r"[\s\u00a0\u202f]", "", str(val)).replace(",", "")
+        return int(float(s))
+
+    def _clean_float(val: str) -> float:
+        s = re.sub(r"[\s\u00a0\u202f%]", "", str(val))
+        if "," in s and "." not in s:
+            s = s.replace(",", ".")
+        else:
+            s = s.replace(",", "")
+        return float(s)
+
     for row in reader:
         raw_id = (row.get(id_col) or "").strip()
-        if not raw_id or raw_id.lower() == "total" or len(raw_id) != 11:
+        if not raw_id or raw_id.lower() in ("total", "итого") or not re.fullmatch(r"[A-Za-z0-9_-]{11}", raw_id):
             continue
         entry = cache.get(raw_id, {})
         updated = False
 
         if imp_col and row.get(imp_col) not in (None, "", "-"):
             try:
-                entry["impressions"] = int(float(str(row[imp_col]).replace(",", "").strip()))
+                entry["impressions"] = _clean_int(row[imp_col])
                 updated = True
             except ValueError:
                 pass
 
         if ctr_col and row.get(ctr_col) not in (None, "", "-"):
             try:
-                entry["ctr"] = round(
-                    float(str(row[ctr_col]).replace("%", "").replace(",", "").strip()), 2
-                )
+                entry["ctr"] = round(_clean_float(row[ctr_col]), 2)
                 updated = True
             except ValueError:
                 pass
